@@ -18,6 +18,27 @@ function backUpRawData(raw) {
   }
 }
 
+const TEST_KEY = "subtrack:storage-test";
+
+// Checks whether LocalStorage can be written to. Returns one of:
+//   "ok"      - saving works
+//   "full"    - storage exists but has no room left
+//   "blocked" - the browser does not allow this site to store data
+// A real write is the only reliable test: some browsers allow reading but
+// refuse writing, so checking a read would not be enough.
+export function getStorageStatus() {
+  try {
+    localStorage.setItem(TEST_KEY, "1");
+    localStorage.removeItem(TEST_KEY);
+    return "ok";
+  } catch (error) {
+    // Browsers name the "out of space" error differently (Firefox used its own name).
+    const isQuotaError =
+      error?.name === "QuotaExceededError" || error?.name === "NS_ERROR_DOM_QUOTA_REACHED";
+    return isQuotaError ? "full" : "blocked";
+  }
+}
+
 // True if anything has ever been saved. Used to detect the very first launch:
 // an empty saved list still counts, a missing key does not.
 export function hasSavedData() {

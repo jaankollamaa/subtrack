@@ -1,5 +1,7 @@
 import { seedSampleDataIfFirstLaunch } from "./subscriptions.js";
+import { getStorageStatus } from "./storage.js";
 import { initThemeToggle } from "./theme.js";
+import { showStorageWarning } from "./ui/storageWarning.js";
 import { renderDashboard } from "./ui/dashboard.js";
 import { renderSubscriptionList } from "./ui/subscriptionList.js";
 import { renderSubscriptionForm } from "./ui/subscriptionForm.js";
@@ -63,11 +65,19 @@ function renderRoute() {
 
 initThemeToggle(document.querySelector("#theme-toggle"));
 
-try {
-  seedSampleDataIfFirstLaunch();
-} catch (error) {
-  // Happens if LocalStorage is blocked. A visible message comes with the UI later.
-  console.warn("SubTrack: could not save sample data.", error);
+// Checked once at startup. If saving is impossible, a banner explains why,
+// instead of the app silently showing an empty dashboard.
+const storageStatus = getStorageStatus();
+showStorageWarning(document.querySelector("#storage-warning"), storageStatus);
+
+if (storageStatus === "ok") {
+  try {
+    seedSampleDataIfFirstLaunch();
+  } catch (error) {
+    // Unlikely after a successful check (storage would have to fill up in
+    // between); the app still works, just without sample data.
+    console.warn("SubTrack: could not save sample data.", error);
+  }
 }
 
 // Changing the hash (clicking a link, or the browser's back button) fires this.

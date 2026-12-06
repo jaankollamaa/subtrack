@@ -15,6 +15,7 @@ SubTrack is a learning project built with plain HTML, CSS and JavaScript, with t
 - **Search, filters and sorting** by name, category, status, cost or next payment
 - **Export and import** of all data as a JSON backup file, with validation before anything is replaced
 - **Accessible confirmation dialogs** before anything is deleted or replaced, styled for both themes and usable with the keyboard (Escape cancels)
+- **Storage warning:** a banner on every page explains when the browser blocks storage or storage is full, so changes cannot be saved
 - **Dark theme by default, with an optional light theme** that is remembered between visits
 - **Responsive layout** for desktop and mobile
 - **Sample data** on first launch, which can be cleared without touching your own entries
@@ -68,6 +69,7 @@ subtrack/
     └── ui/
         ├── dom.js               helpers for building elements and downloads
         ├── dialog.js            confirmation dialog
+        ├── storageWarning.js    banner shown when data cannot be saved
         ├── dashboard.js         dashboard page
         ├── subscriptionList.js  list with search, filters, sorting
         ├── subscriptionForm.js  add and edit form
@@ -115,6 +117,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 - **Charts are plain HTML and CSS bars** rather than a charting library, to keep the project dependency-free.
 - **Confirmations use the built-in `<dialog>` element** instead of the browser's `confirm()`, which cannot be styled. Opened with `showModal()`, the browser itself keeps keyboard focus inside the dialog, makes the page behind it unreachable, and closes it on Escape, so little custom code is needed. Focus starts on Cancel for destructive actions, returns to the button that opened the dialog, and leaving the page while a dialog is open counts as cancelling. Errors on the subscriptions page are shown as a message on the page rather than in a dialog.
 - **Keyboard focus is placed deliberately after list actions.** The list is redrawn after every change, which replaces the button that was pressed. So the page moves focus to the button that undoes the change (Pause, then Resume), to the next row after a delete, or to the page title when nothing is left. Each row's buttons also have a label that includes the subscription's name ("Delete Netflix"), so screen reader users know which row a button belongs to.
+- **Storage is checked once at startup.** The app tries to write and remove a test value, because some browsers allow reading but refuse writing. If that fails, a banner explains whether storage is blocked or full, instead of the app silently showing an empty dashboard. The banner lives outside the area the router redraws, so it stays on every page. Running out of space later is still reported at the moment a save fails, since browsers offer no reliable way to ask how much LocalStorage space is left.
 
 ## Known limitations
 
@@ -126,7 +129,6 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 
 ## Future improvements
 
-- Visible error message when LocalStorage is unavailable
 - Currency selection with currency-aware totals
 - Merge option when importing
 - Donut chart, or Chart.js for richer charts (for example a 12-month spending forecast); the current bars were chosen to avoid a dependency

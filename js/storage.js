@@ -7,9 +7,18 @@ const STORAGE_VERSION = 1;
 // LocalStorage only stores text, so data is converted with JSON.stringify
 // when saving and JSON.parse when loading.
 
+// Set once damaged data has been found during this visit, so the page can tell
+// the person (this file never touches the page itself).
+let damagedDataFound = false;
+
+export function wasDamagedDataFound() {
+  return damagedDataFound;
+}
+
 // Keeps a copy of data we could not fully use, so it is never destroyed silently.
 // Only the most recent backup is kept.
 function backUpRawData(raw) {
+  damagedDataFound = true;
   console.warn("SubTrack: stored data was damaged. A backup was kept.");
   try {
     localStorage.setItem(BACKUP_KEY, raw);

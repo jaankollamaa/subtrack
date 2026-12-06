@@ -134,6 +134,15 @@ body {
   font-size: 0.9rem;
 }
 
+/* One paragraph per problem; the banner can hold more than one. */
+.app-warning-text {
+  margin: 0;
+}
+
+.app-warning-text + .app-warning-text {
+  margin-top: 8px;
+}
+
 /* ---------- Layout ---------- */
 .app-main {
   max-width: 1100px;

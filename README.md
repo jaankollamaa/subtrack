@@ -15,7 +15,7 @@ SubTrack is a learning project built with plain HTML, CSS and JavaScript, with t
 - **Search, filters and sorting** by name, category, status, cost or next payment
 - **Export and import** of all data as a JSON backup file, with validation before anything is replaced
 - **Accessible confirmation dialogs** before anything is deleted or replaced, styled for both themes and usable with the keyboard (Escape cancels)
-- **Storage warning:** a banner on every page explains when the browser blocks storage or storage is full, so changes cannot be saved
+- **Storage warning:** a banner on every page explains when the browser blocks storage or storage is full, so changes cannot be saved, and when saved data was damaged and a copy was kept
 - **Dark theme by default, with an optional light theme** that is remembered between visits
 - **Responsive layout** for desktop and mobile
 - **Sample data** on first launch, which can be cleared without touching your own entries
@@ -110,7 +110,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 - **Annual cost is the base unit.** Every billing cycle fits a whole number of times into a year, so annual cost is always an exact number of cents. Monthly cost is derived from it with a single rounding step, so totals do not accumulate rounding errors.
 - **Next payment dates are calculated, not stored.** A stored "next payment" would go stale. Instead, each payment is calculated from the original start date, so a subscription that started on the 31st returns to the 31st in months that have one (Jan 31, Feb 28, Mar 31, …).
 - **Dates are handled in local time.** `YYYY-MM-DD` strings are parsed manually, because `new Date("2026-01-15")` is interpreted as UTC and can land on the previous day in some time zones.
-- **Stored data is validated on load.** Corrupted or hand-edited LocalStorage cannot crash the app: unreadable data is backed up and ignored, and invalid entries are skipped. If two entries share an id, only the first is kept, because saving refuses duplicate ids and the app could otherwise no longer save anything. Data is saved in a versioned format so the model can change later.
+- **Stored data is validated on load.** Corrupted or hand-edited LocalStorage cannot crash the app: unreadable data is backed up and ignored, and invalid entries are skipped. If two entries share an id, only the first is kept, because saving refuses duplicate ids and the app could otherwise no longer save anything. When any of this happens, the original data is copied to the `subtrack:subscriptions:backup` key and the warning banner says so. The banner keeps appearing on each visit until the next save writes cleaned data. Data is saved in a versioned format so the model can change later.
 - **Imported files are not trusted.** A backup is checked for size, format, version, every field of every entry, and duplicate ids before anything is replaced. Only known fields are copied, so extra data in a hand-edited file is dropped, and spaces around names, categories and notes are removed, the same cleanup the form does.
 - **User text is never inserted as HTML.** Elements are built with `textContent`, so a subscription name cannot inject markup.
 - **Routing uses the URL hash** (`#/subscriptions`), which works with any static server and supports the back button.

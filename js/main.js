@@ -1,7 +1,7 @@
 import { seedSampleDataIfFirstLaunch } from "./subscriptions.js";
-import { getStorageStatus } from "./storage.js";
+import { getStorageStatus, wasDamagedDataFound } from "./storage.js";
 import { initThemeToggle } from "./theme.js";
-import { showStorageWarning } from "./ui/storageWarning.js";
+import { showStorageWarnings } from "./ui/storageWarning.js";
 import { renderDashboard } from "./ui/dashboard.js";
 import { renderSubscriptionList } from "./ui/subscriptionList.js";
 import { renderSubscriptionForm } from "./ui/subscriptionForm.js";
@@ -65,10 +65,15 @@ function renderRoute() {
 
 initThemeToggle(document.querySelector("#theme-toggle"));
 
-// Checked once at startup. If saving is impossible, a banner explains why,
+// Problems to explain in the warning banner, collected during startup.
+const storageProblems = [];
+
+// Checked once at startup. If saving is impossible, the banner explains why,
 // instead of the app silently showing an empty dashboard.
 const storageStatus = getStorageStatus();
-showStorageWarning(document.querySelector("#storage-warning"), storageStatus);
+if (storageStatus !== "ok") {
+  storageProblems.push(storageStatus);
+}
 
 if (storageStatus === "ok") {
   try {
@@ -83,3 +88,9 @@ if (storageStatus === "ok") {
 // Changing the hash (clicking a link, or the browser's back button) fires this.
 window.addEventListener("hashchange", renderRoute);
 renderRoute();
+
+// Drawing the first page reads the saved data, which is when damage is found.
+if (wasDamagedDataFound()) {
+  storageProblems.push("damaged");
+}
+showStorageWarnings(document.querySelector("#storage-warning"), storageProblems);

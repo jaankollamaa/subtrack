@@ -62,6 +62,14 @@ a.btn {
   letter-spacing: -0.02em;
 }
 
+/* The list page moves focus to its title when nothing better is left
+   (for example after clearing sample data). */
+.page-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 /* ---------- Form ---------- */
 .form-card {
   max-width: 560px;

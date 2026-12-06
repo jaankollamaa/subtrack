@@ -114,6 +114,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 - **Routing uses the URL hash** (`#/subscriptions`), which works with any static server and supports the back button.
 - **Charts are plain HTML and CSS bars** rather than a charting library, to keep the project dependency-free.
 - **Confirmations use the built-in `<dialog>` element** instead of the browser's `confirm()`, which cannot be styled. Opened with `showModal()`, the browser itself keeps keyboard focus inside the dialog, makes the page behind it unreachable, and closes it on Escape, so little custom code is needed. Focus starts on Cancel for destructive actions, returns to the button that opened the dialog, and leaving the page while a dialog is open counts as cancelling. Errors on the subscriptions page are shown as a message on the page rather than in a dialog.
+- **Keyboard focus is placed deliberately after list actions.** The list is redrawn after every change, which replaces the button that was pressed. So the page moves focus to the button that undoes the change (Pause, then Resume), to the next row after a delete, or to the page title when nothing is left. Each row's buttons also have a label that includes the subscription's name ("Delete Netflix"), so screen reader users know which row a button belongs to.
 
 ## Known limitations
 
@@ -126,7 +127,6 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 ## Future improvements
 
 - Visible error message when LocalStorage is unavailable
-- Keep keyboard focus in place after Pause, Resume, Cancel or Delete (the list is redrawn, so focus currently moves to the top of the page), and give each row's buttons a label that names the subscription
 - Currency selection with currency-aware totals
 - Merge option when importing
 - Donut chart, or Chart.js for richer charts (for example a 12-month spending forecast); the current bars were chosen to avoid a dependency

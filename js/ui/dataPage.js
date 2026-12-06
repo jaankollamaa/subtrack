@@ -2,6 +2,7 @@ import { getAllSubscriptions, replaceAllSubscriptions } from "../subscriptions.j
 import { createBackup, parseBackup, MAX_BACKUP_BYTES } from "../backup.js";
 import { formatISODate } from "../dates.js";
 import { el, createButton, downloadTextFile } from "./dom.js";
+import { confirmDialog } from "./dialog.js";
 
 function countText(count) {
   return `${count} subscription${count === 1 ? "" : "s"}`;
@@ -77,11 +78,15 @@ export function renderDataPage(container) {
     const incoming = parseBackup(await file.text()); // throws if invalid
     const currentCount = getAllSubscriptions().length;
 
-    const confirmed = confirm(
-      `Replace your ${countText(currentCount)} with the ${countText(incoming.length)} ` +
-        "from this file?\n\n" +
-        "This cannot be undone. Export your current data first if you might need it."
-    );
+    const confirmed = await confirmDialog({
+      title: "Replace all data?",
+      message:
+        `Your ${countText(currentCount)} will be replaced with the ` +
+        `${countText(incoming.length)} from this file. This cannot be undone, ` +
+        "so export your current data first if you might need it.",
+      confirmLabel: "Replace data",
+      danger: true,
+    });
     if (!confirmed) {
       return;
     }

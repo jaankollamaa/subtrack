@@ -9,6 +9,7 @@ import { getAnnualCost, getMonthlyCost, getNextPaymentDate } from "../calculatio
 import { daysBetween } from "../dates.js";
 import { formatMoney, formatDate, formatCycle, formatDaysUntil } from "../format.js";
 import { el, createButton, createLink } from "./dom.js";
+import { confirmDialog } from "./dialog.js";
 
 // Filter state lives at module level: it survives navigating to another page
 // and back, and resets when the browser tab is reloaded.
@@ -96,17 +97,9 @@ function createSelect(ariaLabel, options, value, onChange) {
   return select;
 }
 
-// Runs a data change, shows a message if it fails, then redraws either way.
-function runAction(action, onChange) {
-  try {
-    action();
-  } catch (error) {
-    alert(`Something went wrong: ${error.message}`);
-  }
-  onChange();
-}
-
-function createRow({ subscription, nextDate }, today, onChange) {
+// `runAction` (defined in the page below) performs a data change, shows an
+// error message if it fails, and redraws the list.
+function createRow({ subscription, nextDate }, today, runAction) {
   const { id, name, status, category, priceCents, currency, billingCycle } = subscription;
 
   const title = el("div", "sub-title");
@@ -135,7 +128,7 @@ function createRow({ subscription, nextDate }, today, onChange) {
   }
 
   const changeStatus = (newStatus) => () =>
-    runAction(() => setSubscriptionStatus(id, newStatus), onChange);
+    runAction(() => setSubscriptionStatus(id, newStatus));
 
   const actions = el("div", "sub-actions");
   // The id goes into the URL, so it is encoded in case it contains special characters.
@@ -152,11 +145,18 @@ function createRow({ subscription, nextDate }, today, onChange) {
     actions.append(createButton("Cancel", "btn", changeStatus("cancelled")));
   }
   actions.append(
-    createButton("Delete", "btn btn-danger", () => {
-      if (!confirm(`Delete "${name}"? This cannot be undone.`)) {
+    // async: the handler pauses at `await` until the dialog is answered.
+    createButton("Delete", "btn btn-danger", async () => {
+      const confirmed = await confirmDialog({
+        title: "Delete subscription?",
+        message: `"${name}" will be removed permanently. This cannot be undone.`,
+        confirmLabel: "Delete",
+        danger: true,
+      });
+      if (!confirmed) {
         return;
       }
-      runAction(() => deleteSubscription(id), onChange);
+      runAction(() => deleteSubscription(id));
     })
   );
 
@@ -165,15 +165,21 @@ function createRow({ subscription, nextDate }, today, onChange) {
   return item;
 }
 
-function createSampleNotice(count, onChange) {
+function createSampleNotice(count, runAction) {
   const notice = el("div", "notice");
   notice.append(
     el("p", "notice-text", `You are viewing sample data (${count} demo subscriptions).`),
-    createButton("Clear sample data", "btn", () => {
-      if (!confirm("Remove all sample subscriptions? Ones you added yourself are kept.")) {
+    createButton("Clear sample data", "btn", async () => {
+      const confirmed = await confirmDialog({
+        title: "Clear sample data?",
+        message: "All sample subscriptions will be removed. Ones you added yourself are kept.",
+        confirmLabel: "Clear sample data",
+        danger: true,
+      });
+      if (!confirmed) {
         return;
       }
-      runAction(clearSampleData, onChange);
+      runAction(clearSampleData);
     })
   );
   return notice;
@@ -222,6 +228,24 @@ export function renderSubscriptionList(container) {
   const summary = el("p", "result-summary");
   const listCard = el("section", "card");
 
+  // Shown when a change could not be saved (for example, storage is full).
+  // It sits outside the redrawn parts, so redrawing does not erase it.
+  const errorBox = el("p", "form-error page-error");
+  errorBox.setAttribute("role", "alert"); // announced by screen readers
+  errorBox.hidden = true;
+
+  // Runs a data change, shows a message if it fails, then redraws either way.
+  function runAction(action) {
+    errorBox.hidden = true;
+    try {
+      action();
+    } catch (error) {
+      errorBox.textContent = `Something went wrong: ${error.message}`;
+      errorBox.hidden = false;
+    }
+    update();
+  }
+
   // Re-reads the data and redraws everything that can change.
   function update() {
     const today = new Date();
@@ -229,7 +253,7 @@ export function renderSubscriptionList(container) {
 
     const sampleCount = subscriptions.filter((subscription) => subscription.isSample).length;
     noticeSlot.replaceChildren(
-      ...(sampleCount > 0 ? [createSampleNotice(sampleCount, update)] : [])
+      ...(sampleCount > 0 ? [createSampleNotice(sampleCount, runAction)] : [])
     );
 
     // Categories come from the data. Reset the filter if its category is gone.
@@ -270,11 +294,11 @@ export function renderSubscriptionList(container) {
 
     const list = el("ul", "sub-list");
     for (const row of visible) {
-      list.append(createRow(row, today, update));
+      list.append(createRow(row, today, runAction));
     }
     listCard.replaceChildren(list);
   }
 
   update();
-  container.replaceChildren(header, noticeSlot, toolbar, summary, listCard);
+  container.replaceChildren(header, errorBox, noticeSlot, toolbar, summary, listCard);
 }

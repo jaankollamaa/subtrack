@@ -26,6 +26,22 @@ a.btn {
   filter: brightness(1.08);
 }
 
+/* Red filled button for the confirm step of destructive actions. */
+.btn-danger-solid {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #0b1120;
+  font-weight: 600;
+}
+
+:root[data-theme="light"] .btn-danger-solid {
+  color: #ffffff;
+}
+
+.btn-danger-solid:hover {
+  filter: brightness(1.08);
+}
+
 .card > .btn {
   margin-top: 12px;
 }
@@ -150,4 +166,51 @@ input[type="file"].control {
   color: var(--text);
   font: inherit;
   cursor: pointer;
+}
+
+/* ---------- Page messages ---------- */
+/* An error shown above a page's content (used by the subscriptions list). */
+.page-error {
+  margin-bottom: 16px;
+}
+
+/* ---------- Confirmation dialog ---------- */
+/* The browser centres a modal <dialog> on its own. These rules only style it. */
+.dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* The dimmed layer behind the dialog. A fixed colour on purpose: older
+   browsers do not let ::backdrop use the theme variables. */
+.dialog::backdrop {
+  background: rgba(5, 8, 18, 0.6);
+}
+
+.dialog-title {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.dialog-message {
+  margin: 0 0 20px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere; /* long names without spaces still wrap */
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.dialog-actions .btn {
+  padding: 9px 18px;
+  font-size: 0.95rem;
 }

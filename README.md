@@ -14,6 +14,7 @@ SubTrack is a learning project built with plain HTML, CSS and JavaScript, with t
 - **Next payment dates** calculated from the start date, including month-end and leap-year cases
 - **Search, filters and sorting** by name, category, status, cost or next payment
 - **Export and import** of all data as a JSON backup file, with validation before anything is replaced
+- **Accessible confirmation dialogs** before anything is deleted or replaced, styled for both themes and usable with the keyboard (Escape cancels)
 - **Dark theme by default, with an optional light theme** that is remembered between visits
 - **Responsive layout** for desktop and mobile
 - **Sample data** on first launch, which can be cleared without touching your own entries
@@ -50,7 +51,7 @@ subtrack/
 ├── index.html
 ├── css/
 │   ├── styles.css           theme variables, layout, cards, lists
-│   └── forms.css            buttons, form and data page styling
+│   └── forms.css            buttons, forms, dialog and data page styling
 └── js/
     ├── main.js              entry point and router
     ├── constants.js         billing cycles, statuses, currency, locale
@@ -66,6 +67,7 @@ subtrack/
     ├── theme.js             dark/light theme toggle
     └── ui/
         ├── dom.js               helpers for building elements and downloads
+        ├── dialog.js            confirmation dialog
         ├── dashboard.js         dashboard page
         ├── subscriptionList.js  list with search, filters, sorting
         ├── subscriptionForm.js  add and edit form
@@ -111,6 +113,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 - **User text is never inserted as HTML.** Elements are built with `textContent`, so a subscription name cannot inject markup.
 - **Routing uses the URL hash** (`#/subscriptions`), which works with any static server and supports the back button.
 - **Charts are plain HTML and CSS bars** rather than a charting library, to keep the project dependency-free.
+- **Confirmations use the built-in `<dialog>` element** instead of the browser's `confirm()`, which cannot be styled. Opened with `showModal()`, the browser itself keeps keyboard focus inside the dialog, makes the page behind it unreachable, and closes it on Escape, so little custom code is needed. Focus starts on Cancel for destructive actions, returns to the button that opened the dialog, and leaving the page while a dialog is open counts as cancelling. Errors on the subscriptions page are shown as a message on the page rather than in a dialog.
 
 ## Known limitations
 
@@ -123,7 +126,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 ## Future improvements
 
 - Visible error message when LocalStorage is unavailable
-- Styled confirmation dialogs instead of the browser's built-in ones
+- Keep keyboard focus in place after Pause, Resume, Cancel or Delete (the list is redrawn, so focus currently moves to the top of the page), and give each row's buttons a label that names the subscription
 - Currency selection with currency-aware totals
 - Merge option when importing
 - Donut chart, or Chart.js for richer charts (for example a 12-month spending forecast); the current bars were chosen to avoid a dependency

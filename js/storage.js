@@ -62,9 +62,17 @@ export function loadSubscriptions() {
     return [];
   }
 
-  const valid = data.subscriptions.filter(
-    (subscription) => validateSubscription(subscription).length === 0
-  );
+  // Keeps entries that are valid and whose id has not been seen yet. Saving
+  // rejects duplicate ids, so letting a duplicate through here would make
+  // every later save fail. The first entry with a given id wins.
+  const seenIds = new Set();
+  const valid = data.subscriptions.filter((subscription) => {
+    if (validateSubscription(subscription).length > 0 || seenIds.has(subscription.id)) {
+      return false;
+    }
+    seenIds.add(subscription.id);
+    return true;
+  });
 
   if (valid.length !== data.subscriptions.length) {
     backUpRawData(raw);

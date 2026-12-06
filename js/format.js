@@ -12,7 +12,8 @@ export function formatMoney(cents, currency) {
   );
 }
 
-// "Nov 23", or "May 1, 2027" when the date is in a different year than today.
+// "23 Nov", or "1 May 2027" when the date is in a different year than today.
+// The order of day and month comes from LOCALE ("en-IE" puts the day first).
 export function formatDate(date, today = new Date()) {
   const options = { day: "numeric", month: "short" };
   if (date.getFullYear() !== today.getFullYear()) {

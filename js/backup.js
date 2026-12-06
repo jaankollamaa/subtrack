@@ -35,12 +35,21 @@ export function createBackup(subscriptions, now = new Date()) {
   };
 }
 
+// Text fields that get surrounding spaces removed, the same cleanup the form
+// does. Without it, "Streaming " in a file would become a separate category.
+const TRIMMED_FIELDS = ["name", "category", "notes"];
+
+// Copies the known fields of an already validated subscription.
 function pickKnownFields(subscription) {
   const picked = {};
   for (const field of KNOWN_FIELDS) {
     if (subscription[field] !== undefined) {
       picked[field] = subscription[field];
     }
+  }
+  for (const field of TRIMMED_FIELDS) {
+    // Validation has already checked these are strings.
+    picked[field] = picked[field].trim();
   }
   return picked;
 }

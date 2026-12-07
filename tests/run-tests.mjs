@@ -5,6 +5,23 @@
 // 999 and the text "999" are not treated as equal.
 import assert from "node:assert/strict";
 import { parsePriceToCents, centsToInputValue } from "../js/money.js";
+import {
+  parseISODate,
+  formatISODate,
+  addDays,
+  addMonths,
+  daysBetween,
+} from "../js/dates.js";
+import {
+  getAnnualCost,
+  getMonthlyCost,
+  getTotalAnnualCost,
+  getTotalMonthlyCost,
+  getNextPaymentDate,
+  getUpcomingPayments,
+  getSpendingByCategory,
+  getTopSubscriptions,
+} from "../js/calculations.js";
 
 // ---------- Test helper ----------
 
@@ -62,6 +79,196 @@ test("turns cents back into input text", () => {
   assert.equal(centsToInputValue(50), "0.50");
   assert.equal(centsToInputValue(5), "0.05");
   assert.equal(centsToInputValue(0), "0.00");
+});
+
+// ---------- dates.js ----------
+
+test("reads a date as local time and writes it back unchanged", () => {
+  const date = parseISODate("2026-01-15");
+  assert.equal(date.getFullYear(), 2026);
+  assert.equal(date.getMonth(), 0); // January is month 0
+  assert.equal(date.getDate(), 15);
+  assert.equal(date.getHours(), 0);
+  assert.equal(formatISODate(date), "2026-01-15");
+});
+
+test("accepts 29 February only in a leap year", () => {
+  assert.equal(formatISODate(parseISODate("2028-02-29")), "2028-02-29");
+  assert.throws(() => parseISODate("2027-02-29"));
+});
+
+test("rejects dates that do not exist or are badly written", () => {
+  const invalid = ["", "2026-02-31", "2026-13-01", "2026-00-10", "2026-1-5", "15.01.2026"];
+  for (const text of invalid) {
+    // assert.throws passes only if the function throws an error.
+    assert.throws(() => parseISODate(text), `"${text}" should be rejected`);
+  }
+});
+
+test("adds days across month and year boundaries", () => {
+  assert.equal(formatISODate(addDays(parseISODate("2026-12-28"), 7)), "2027-01-04");
+  assert.equal(formatISODate(addDays(parseISODate("2026-03-01"), -1)), "2026-02-28");
+});
+
+test("adding months stops at the end of a shorter month", () => {
+  const add = (start, months) => formatISODate(addMonths(parseISODate(start), months));
+  assert.equal(add("2026-01-31", 1), "2026-02-28");
+  assert.equal(add("2028-01-31", 1), "2028-02-29");
+  assert.equal(add("2026-01-31", 2), "2026-03-31");
+  assert.equal(add("2026-11-30", 3), "2027-02-28");
+});
+
+test("counts calendar days, also across clock changes", () => {
+  const between = (from, to) => daysBetween(parseISODate(from), parseISODate(to));
+  assert.equal(between("2026-01-01", "2026-01-01"), 0);
+  assert.equal(between("2026-01-02", "2026-01-01"), -1);
+  // The EU moves its clocks on these weekends.
+  assert.equal(between("2026-03-28", "2026-03-30"), 2);
+  assert.equal(between("2026-10-24", "2026-10-26"), 2);
+  // The time of day is ignored.
+  assert.equal(daysBetween(new Date(2026, 0, 1, 23, 59), new Date(2026, 0, 2, 0, 1)), 1);
+});
+
+// ---------- calculations.js ----------
+
+// A valid subscription. A test passes only the fields it cares about.
+function makeSubscription(changes) {
+  return {
+    id: "test",
+    name: "Test",
+    priceCents: 1000,
+    currency: "EUR",
+    billingCycle: "monthly",
+    startDate: "2026-01-15",
+    category: "Other",
+    status: "active",
+    notes: "",
+    ...changes,
+  };
+}
+
+test("calculates annual and monthly cost for every billing cycle", () => {
+  // [cycle, annual cents, monthly cents] for a price of 10.00
+  const expected = [
+    ["weekly", 52000, 4333],
+    ["monthly", 12000, 1000],
+    ["quarterly", 4000, 333],
+    ["semiannual", 2000, 167],
+    ["annual", 1000, 83],
+  ];
+  for (const [billingCycle, annual, monthly] of expected) {
+    const subscription = makeSubscription({ billingCycle });
+    assert.equal(getAnnualCost(subscription), annual, billingCycle);
+    assert.equal(getMonthlyCost(subscription), monthly, billingCycle);
+  }
+});
+
+test("rejects an unknown billing cycle", () => {
+  assert.throws(() => getAnnualCost(makeSubscription({ billingCycle: "daily" })));
+  // Every object has a "toString", so this checks the lookup is careful.
+  assert.throws(() => getAnnualCost(makeSubscription({ billingCycle: "toString" })));
+});
+
+test("totals count active subscriptions only", () => {
+  const subscriptions = [
+    makeSubscription({}),
+    makeSubscription({ status: "paused" }),
+    makeSubscription({ status: "cancelled" }),
+  ];
+  assert.equal(getTotalAnnualCost(subscriptions), 12000);
+  assert.equal(getTotalMonthlyCost(subscriptions), 1000);
+  assert.equal(getTotalAnnualCost([]), 0);
+});
+
+test("rounds the monthly total once, not per subscription", () => {
+  const yearly = makeSubscription({ billingCycle: "annual" });
+  // 2000 / 12 = 166.67, which rounds to 167. Rounding each one first would
+  // give 83 + 83 = 166, and so would rounding the total down.
+  assert.equal(getTotalMonthlyCost([yearly, yearly]), 167);
+});
+
+// Next payment date as text, so it is easy to compare.
+function nextPayment(billingCycle, startDate, today) {
+  const subscription = makeSubscription({ billingCycle, startDate });
+  return formatISODate(getNextPaymentDate(subscription, parseISODate(today)));
+}
+
+test("monthly payments return to the 31st after a short month", () => {
+  assert.equal(nextPayment("monthly", "2026-01-31", "2026-02-01"), "2026-02-28");
+  assert.equal(nextPayment("monthly", "2026-01-31", "2026-03-01"), "2026-03-31");
+  assert.equal(nextPayment("monthly", "2026-01-31", "2028-02-01"), "2028-02-29");
+});
+
+test("finds the next payment for the other billing cycles", () => {
+  assert.equal(nextPayment("weekly", "2026-01-01", "2026-01-09"), "2026-01-15");
+  assert.equal(nextPayment("quarterly", "2025-11-30", "2026-01-01"), "2026-02-28");
+  assert.equal(nextPayment("semiannual", "2026-08-31", "2026-09-01"), "2027-02-28");
+});
+
+test("yearly payments from 29 February follow leap years", () => {
+  assert.equal(nextPayment("annual", "2028-02-29", "2028-03-01"), "2029-02-28");
+  assert.equal(nextPayment("annual", "2028-02-29", "2031-03-01"), "2032-02-29");
+});
+
+test("a payment due today or a future start date counts as next", () => {
+  assert.equal(nextPayment("monthly", "2026-01-15", "2026-03-15"), "2026-03-15");
+  assert.equal(nextPayment("monthly", "2026-06-10", "2026-03-15"), "2026-06-10");
+
+  // Late in the evening, today's payment is still today's.
+  const subscription = makeSubscription({ startDate: "2026-01-15" });
+  const evening = new Date(2026, 2, 15, 23, 59);
+  assert.equal(formatISODate(getNextPaymentDate(subscription, evening)), "2026-03-15");
+});
+
+test("lists upcoming payments in the window, soonest first", () => {
+  const subscriptions = [
+    makeSubscription({ name: "Day 30", startDate: "2026-03-31" }),
+    makeSubscription({ name: "Day 31", startDate: "2026-04-01" }),
+    makeSubscription({ name: "Beta", startDate: "2026-03-11" }),
+    makeSubscription({ name: "Alpha", startDate: "2026-03-11" }),
+    makeSubscription({ name: "Paused", startDate: "2026-03-02", status: "paused" }),
+  ];
+  const payments = getUpcomingPayments(subscriptions, 30, parseISODate("2026-03-01"));
+
+  // deepEqual compares the contents of arrays and objects.
+  assert.deepEqual(
+    payments.map((payment) => [payment.subscription.name, payment.daysUntil]),
+    [["Alpha", 10], ["Beta", 10], ["Day 30", 30]]
+  );
+});
+
+test("groups spending by category, largest first", () => {
+  const result = getSpendingByCategory([
+    makeSubscription({ category: "Gaming", priceCents: 500 }),
+    makeSubscription({ category: "Streaming", priceCents: 1000 }),
+    makeSubscription({ category: "Streaming", priceCents: 500 }),
+    makeSubscription({ category: "Software", status: "paused" }),
+  ]);
+  assert.deepEqual(result, [
+    { category: "Streaming", annualCost: 18000, monthlyCost: 1500, share: 0.75 },
+    { category: "Gaming", annualCost: 6000, monthlyCost: 500, share: 0.25 },
+  ]);
+});
+
+test("gives a share of 0 when everything is free", () => {
+  const [entry] = getSpendingByCategory([makeSubscription({ priceCents: 0 })]);
+  assert.equal(entry.share, 0);
+});
+
+test("picks the most expensive active subscriptions by annual cost", () => {
+  const top = getTopSubscriptions(
+    [
+      makeSubscription({ name: "Cheap", priceCents: 100 }),
+      makeSubscription({ name: "Yearly", priceCents: 9000, billingCycle: "annual" }),
+      makeSubscription({ name: "Monthly", priceCents: 1000 }),
+      makeSubscription({ name: "Paused", priceCents: 99999, status: "paused" }),
+    ],
+    2
+  );
+  assert.deepEqual(
+    top.map((entry) => entry.subscription.name),
+    ["Monthly", "Yearly"]
+  );
 });
 
 // ---------- Summary ----------

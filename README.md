@@ -47,7 +47,7 @@ The app itself needs nothing installed, but the tests need a JavaScript runtime.
 bun tests/run-tests.mjs
 ```
 
-The tests use no libraries. They currently cover price parsing and formatting for inputs (`money.js`).
+The tests use no libraries. They currently cover price parsing (`money.js`), date handling including month ends and leap years (`dates.js`), and costs, next payment dates and statistics (`calculations.js`). Tests pass fixed dates instead of using today, so they give the same result every day.
 
 ## Backing up your data
 
@@ -135,7 +135,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 ## Known limitations
 
 - Only euros are supported. A non-euro entry already in saved data (possible through an import made before the currency check existed) is still added to totals unconverted, and a backup containing it is rejected on import. Deleting it and adding it again in euros fixes both.
-- Automated tests cover only `money.js` so far; everything else is checked by hand.
+- Automated tests cover only `money.js`, `dates.js` and `calculations.js` so far; everything else is checked by hand.
 - Weekly subscriptions are counted as 52 payments a year, a small simplification.
 - Data lives only in this browser unless exported. Clearing site data, or using another browser or device, starts fresh.
 - Import replaces all data and cannot be undone, so export first if you might need the current data.

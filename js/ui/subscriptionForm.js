@@ -276,9 +276,15 @@ export function renderSubscriptionForm(container, id) {
 
     // If the typed category matches an existing one ignoring case, reuse that
     // spelling, so "streaming" does not become a second category next to "Streaming".
+    // The subscription being edited is left out: otherwise its old spelling
+    // would match itself, and "gym" could never be corrected to "Gym".
+    const otherCategories = getAllSubscriptions()
+      .filter((subscription) => subscription.id !== existing?.id)
+      .map((subscription) => subscription.category);
+
     const typedCategory = categoryControl.value.trim();
     const category =
-      knownCategories.find(
+      [...SUGGESTED_CATEGORIES, ...otherCategories].find(
         (known) => known.toLowerCase() === typedCategory.toLowerCase()
       ) ?? typedCategory;
 

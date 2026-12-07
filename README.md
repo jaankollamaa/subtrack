@@ -12,7 +12,7 @@ SubTrack is a learning project built with plain HTML, CSS and JavaScript, with t
 - **Add, edit, pause, resume, cancel and delete** subscriptions
 - **Billing cycles:** weekly, monthly, quarterly, every 6 months, yearly. Costs are shown per month and per year whatever the cycle
 - **Next payment dates** calculated from the start date, including month-end and leap-year cases
-- **Search, filters and sorting** by name, category, status, cost or next payment
+- **Search, filters and sorting** by name, category, status, cost or next payment. The status filter, category filter and sort order are remembered between visits
 - **Export and import** of all data as a JSON backup file, with validation before anything is replaced
 - **Accessible confirmation dialogs** before anything is deleted or replaced, styled for both themes and usable with the keyboard (Escape cancels)
 - **Storage warning:** a banner on every page explains when the browser blocks storage or storage is full, so changes cannot be saved, and when saved data was damaged, including whether a backup copy could be kept
@@ -47,7 +47,7 @@ The app itself needs nothing installed, but the tests need a JavaScript runtime.
 bun tests/run-tests.mjs
 ```
 
-The tests use no libraries. They currently cover price parsing (`money.js`), date handling including month ends and leap years (`dates.js`), and costs, next payment dates, the monthly forecast and statistics (`calculations.js`). Tests pass fixed dates instead of using today, so they give the same result every day.
+The tests use no libraries. They currently cover price parsing (`money.js`), date handling including month ends and leap years (`dates.js`), costs, next payment dates, the monthly forecast and statistics (`calculations.js`), and remembered list preferences (`preferences.js`). Tests pass fixed dates instead of using today, so they give the same result every day.
 
 ## Backing up your data
 
@@ -72,6 +72,7 @@ subtrack/
     ├── money.js             price text <-> cents conversion
     ├── validation.js        rules for what a valid subscription is
     ├── storage.js           reading and writing LocalStorage
+    ├── preferences.js       remembered list filters and sorting
     ├── subscriptions.js     add / update / delete operations
     ├── backup.js            building and validating backup files
     ├── calculations.js      costs, next payment dates, statistics
@@ -127,6 +128,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 - **Imported files are not trusted.** A backup is checked for size, format, version, every field of every entry, and duplicate ids before anything is replaced. Only known fields are copied, so extra data in a hand-edited file is dropped, and spaces around names, categories and notes are removed, the same cleanup the form does.
 - **One currency (EUR).** Adding amounts in different currencies needs exchange rates, which would have to be typed in and kept current, or fetched from an outside service. Instead, import rejects other currencies. The check is made on import rather than in the general validation, which also runs on saved data and would leave such entries out as damaged. Each subscription still has a `currency` field, so support can be added later without changing the data model.
 - **Category spelling is reused.** If a typed category matches a suggestion or another subscription's category apart from capital letters, the form uses the existing spelling, so "streaming" does not appear next to "Streaming". The subscription being edited is not compared with itself, so a category used only once can be re-capitalised.
+- **List preferences are remembered, the search text is not.** An old search left in the box could make subscriptions seem to have disappeared. Preferences are stored separately from subscription data (`subtrack:list-preferences`), each value is checked when read, and anything unreadable simply falls back to the default.
 - **User text is never inserted as HTML.** Elements are built with `textContent`, so a subscription name cannot inject markup.
 - **Routing uses the URL hash** (`#/subscriptions`), which works with any static server and supports the back button.
 - **Charts are plain HTML and CSS bars** rather than a charting library, to keep the project dependency-free.
@@ -137,7 +139,8 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 ## Known limitations
 
 - Only euros are supported. A non-euro entry already in saved data (possible through an import made before the currency check existed) is still added to totals unconverted, and a backup containing it is rejected on import. Deleting it and adding it again in euros fixes both.
-- Automated tests cover only `money.js`, `dates.js` and `calculations.js` so far; everything else is checked by hand.
+- Automated tests cover only `money.js`, `dates.js`, `calculations.js` and `preferences.js` so far; everything else is checked by hand.
+- A remembered filter can hide a newly added subscription; the "Showing X of Y" line above the list is the only hint.
 - The capitalisation of a category shared by several subscriptions cannot be changed by editing them one at a time, and there is no way to rename a category for all of them at once.
 - Weekly subscriptions are counted as 52 payments a year, a small simplification.
 - Data lives only in this browser unless exported. Clearing site data, or using another browser or device, starts fresh.

@@ -23,6 +23,11 @@ import {
   getTopSubscriptions,
   getMonthlyForecast,
 } from "../js/calculations.js";
+import {
+  loadListPreferences,
+  saveListPreferences,
+  PREFERENCES_KEY,
+} from "../js/preferences.js";
 
 // ---------- Test helper ----------
 
@@ -358,6 +363,53 @@ test("forecast shares compare each month with the most expensive one", () => {
 
   // With nothing to pay there is no division by zero.
   assert.equal(getMonthlyForecast([], parseISODate("2026-12-08"))[0].share, 0);
+});
+
+// ---------- preferences.js ----------
+
+// Bun has no browser storage, so this stands in for it. A Map holds the values.
+function useFakeStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  globalThis.localStorage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+  };
+  return values;
+}
+
+const defaultPreferences = { status: "all", category: "all", sort: "name" };
+
+test("uses default list preferences when nothing is saved", () => {
+  useFakeStorage();
+  assert.deepEqual(loadListPreferences(), defaultPreferences);
+});
+
+test("remembers status, category and sorting, but not the search", () => {
+  const values = useFakeStorage();
+  saveListPreferences({ search: "net", status: "paused", category: "Gaming", sort: "cost" });
+  assert.deepEqual(loadListPreferences(), {
+    status: "paused",
+    category: "Gaming",
+    sort: "cost",
+  });
+  assert.equal(values.get(PREFERENCES_KEY).includes("net"), false);
+});
+
+test("replaces damaged or unknown preferences with defaults", () => {
+  for (const saved of ["{broken", "null", "5", '{"status":"x","category":7,"sort":"toString"}']) {
+    useFakeStorage({ [PREFERENCES_KEY]: saved });
+    assert.deepEqual(loadListPreferences(), defaultPreferences, saved);
+  }
+});
+
+test("works when storage is blocked", () => {
+  const blocked = () => {
+    throw new Error("blocked");
+  };
+  globalThis.localStorage = { getItem: blocked, setItem: blocked };
+  assert.deepEqual(loadListPreferences(), defaultPreferences);
+  // Passes as long as saving does not throw.
+  saveListPreferences(defaultPreferences);
 });
 
 // ---------- Summary ----------

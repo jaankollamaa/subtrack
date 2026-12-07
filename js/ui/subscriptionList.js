@@ -5,15 +5,17 @@ import {
   deleteSubscription,
   clearSampleData,
 } from "../subscriptions.js";
+import { loadListPreferences, saveListPreferences } from "../preferences.js";
 import { getAnnualCost, getMonthlyCost, getNextPaymentDate } from "../calculations.js";
 import { daysBetween } from "../dates.js";
 import { formatMoney, formatDate, formatCycle, formatDaysUntil } from "../format.js";
 import { el, createButton, createLink } from "./dom.js";
 import { confirmDialog } from "./dialog.js";
 
-// Filter state lives at module level: it survives navigating to another page
-// and back, and resets when the browser tab is reloaded.
-const filters = { search: "", status: "all", category: "all", sort: "name" };
+// Filter state lives at module level, so it survives navigating to another page
+// and back. Status, category and sorting are also saved and survive a reload.
+// The search text is not: a forgotten search would make subscriptions seem lost.
+const filters = { search: "", ...loadListPreferences() };
 
 const SORT_OPTIONS = [
   { value: "name", label: "Name (A–Z)" },
@@ -322,6 +324,8 @@ export function renderSubscriptionList(container) {
     if (filters.category !== "all" && !categories.includes(filters.category)) {
       filters.category = "all";
     }
+    // Saved here, after any reset above, so every change is covered in one place.
+    saveListPreferences(filters);
     setSelectOptions(
       categorySelect,
       [

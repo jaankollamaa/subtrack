@@ -14,6 +14,9 @@ export const BILLING_CYCLES = Object.freeze(Object.keys(PAYMENTS_PER_YEAR));
 
 export const STATUSES = Object.freeze(["active", "paused", "cancelled"]);
 
+// The ways the subscription list can be sorted.
+export const LIST_SORT_KEYS = Object.freeze(["name", "cost", "next"]);
+
 export const DEFAULT_CURRENCY = "EUR";
 
 // Controls how numbers and dates are written on screen.

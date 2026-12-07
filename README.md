@@ -18,6 +18,7 @@ SubTrack is a learning project built with plain HTML, CSS and JavaScript, with t
 - **Storage warning:** a banner on every page explains when the browser blocks storage or storage is full, so changes cannot be saved, and when saved data was damaged, including whether a backup copy could be kept
 - **Dark theme by default, with an optional light theme** that is remembered between visits
 - **Responsive layout** for desktop and mobile
+- **Visual effects** in plain CSS: coloured summary cards, gradient charts that grow in, cards that appear one after another, and button feedback. Animations are switched off for people who ask their system to reduce motion
 - **Sample data** on first launch, which can be cleared without touching your own entries
 - **Euro (€) only:** all amounts are in euros, and import rejects other currencies
 

@@ -3,6 +3,12 @@
 /* ---------- Buttons ---------- */
 .btn {
   line-height: 1.4;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.1s ease;
+}
+
+/* Shrinks a touch while pressed, so a click is felt. */
+.btn:active {
+  transform: scale(0.96);
 }
 
 /* Links styled as buttons (Edit, Add, Cancel). */
@@ -12,8 +18,9 @@ a.btn {
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  /* border-box lets the gradient run under the border as well. */
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)) border-box;
+  border-color: transparent;
   color: #0b1120;
   font-weight: 600;
 }
@@ -23,6 +30,8 @@ a.btn {
 }
 
 .btn-primary:hover {
+  border-color: transparent;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 45%, transparent);
   filter: brightness(1.08);
 }
 

@@ -4,7 +4,7 @@ A personal subscription tracker that shows what you spend on recurring payments 
 
 SubTrack is a learning project built with plain HTML, CSS and JavaScript, with the goal of understanding the fundamentals (modules, state, dates, validation, persistence) instead of hiding them behind a framework.
 
-<!-- Add a screenshot here once you have one: ![SubTrack dashboard](docs/dashboard.png) -->
+![SubTrack dashboard showing spending totals, upcoming payments, a 12-month forecast and spending by category](docs/dashboard.png)
 
 ## Features
 
@@ -60,6 +60,8 @@ Open the **Data** page to export everything to a file named `subtrack-backup-YYY
 ```
 subtrack/
 ├── index.html
+├── docs/
+│   └── dashboard.png        screenshot shown in this README
 ├── tests/
 │   └── run-tests.mjs        tests for code that does not need a browser
 ├── css/

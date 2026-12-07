@@ -22,6 +22,15 @@ export function formatDate(date, today = new Date()) {
   return new Intl.DateTimeFormat(LOCALE, options).format(date);
 }
 
+// "Dec", or "Jan 2027" when the month is in a different year than today.
+export function formatMonth(date, today = new Date()) {
+  const options = { month: "short" };
+  if (date.getFullYear() !== today.getFullYear()) {
+    options.year = "numeric";
+  }
+  return new Intl.DateTimeFormat(LOCALE, options).format(date);
+}
+
 export function formatDaysUntil(days) {
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";

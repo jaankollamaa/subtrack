@@ -8,7 +8,7 @@ SubTrack is a learning project built with plain HTML, CSS and JavaScript, with t
 
 ## Features
 
-- **Dashboard** with monthly and annual spending, active subscription count, next payment, upcoming payments (next 30 days), spending by category, and the most expensive subscriptions
+- **Dashboard** with monthly and annual spending, active subscription count, next payment, upcoming payments (next 30 days), a 12-month payment forecast, spending by category, and the most expensive subscriptions
 - **Add, edit, pause, resume, cancel and delete** subscriptions
 - **Billing cycles:** weekly, monthly, quarterly, every 6 months, yearly. Costs are shown per month and per year whatever the cycle
 - **Next payment dates** calculated from the start date, including month-end and leap-year cases
@@ -147,7 +147,6 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 
 - Currency selection with currency-aware totals
 - Merge option when importing
-- Show the 12-month spending forecast on the dashboard (the calculation is written and tested)
 - Donut chart, or Chart.js for richer charts; the current bars were chosen to avoid a dependency
 
 ## Tech

@@ -6,8 +6,15 @@ import {
   getUpcomingPayments,
   getSpendingByCategory,
   getTopSubscriptions,
+  getMonthlyForecast,
 } from "../calculations.js";
-import { formatMoney, formatDate, formatDaysUntil, formatPercent } from "../format.js";
+import {
+  formatMoney,
+  formatDate,
+  formatMonth,
+  formatDaysUntil,
+  formatPercent,
+} from "../format.js";
 import { el } from "./dom.js";
 
 const TOP_SUBSCRIPTION_COUNT = 5;
@@ -60,8 +67,59 @@ function createUpcomingCard(payments, today) {
   return card;
 }
 
-// One row per category: name and amount on top, a bar showing its share below.
-// The bar is decoration only (aria-hidden): the same information is in the text.
+// A simple bar chart. Each row is { label, amount, share }: label and amount
+// are text on top, and share (0 to 1) sets the length of the bar below.
+// The bar is decoration only (aria-hidden): the amount is already in the text.
+function createBarList(rows) {
+  const list = el("ul", "bar-list");
+
+  for (const { label, amount, share } of rows) {
+    const header = el("div", "bar-header");
+    header.append(el("span", "bar-label", label), el("span", "bar-amount", amount));
+
+    const track = el("div", "bar-track");
+    track.setAttribute("aria-hidden", "true");
+    // No fill at all for zero: the style gives every fill a visible minimum width.
+    if (share > 0) {
+      const fill = el("div", "bar-fill");
+      // The inline style is the one place the width needs a computed value.
+      fill.style.width = `${(share * 100).toFixed(1)}%`;
+      track.append(fill);
+    }
+
+    const item = el("li");
+    item.append(header, track);
+    list.append(item);
+  }
+
+  return list;
+}
+
+function createForecastCard(forecast, today) {
+  const card = el("section", "card forecast-card");
+  card.append(el("h2", "card-title", "Payments · next 12 months"));
+
+  if (forecast.every((month) => month.total === 0)) {
+    card.append(el("p", "empty-text", "Nothing to pay in this period."));
+    return card;
+  }
+
+  card.append(
+    createBarList(
+      forecast.map(({ monthStart, total, share }, index) => {
+        const month = formatMonth(monthStart, today);
+        return {
+          // The first month only counts what is still to be paid.
+          label: index === 0 ? `Rest of ${month}` : month,
+          amount: formatMoney(total, DEFAULT_CURRENCY),
+          share,
+        };
+      })
+    )
+  );
+  return card;
+}
+
 function createCategoryCard(categories) {
   const card = el("section", "card");
   card.append(el("h2", "card-title", "Spending by category"));
@@ -71,31 +129,15 @@ function createCategoryCard(categories) {
     return card;
   }
 
-  const list = el("ul", "category-list");
-  for (const { category, monthlyCost, share } of categories) {
-    const header = el("div", "category-header");
-    header.append(
-      el("span", "category-name", category),
-      el(
-        "span",
-        "category-amount",
-        `${formatMoney(monthlyCost, DEFAULT_CURRENCY)} / month · ${formatPercent(share)}`
-      )
-    );
-
-    const fill = el("div", "bar-fill");
-    // The inline style is the one place the width needs a computed value.
-    fill.style.width = `${(share * 100).toFixed(1)}%`;
-    const track = el("div", "bar-track");
-    track.setAttribute("aria-hidden", "true");
-    track.append(fill);
-
-    const item = el("li", "category-item");
-    item.append(header, track);
-    list.append(item);
-  }
-
-  card.append(list);
+  card.append(
+    createBarList(
+      categories.map(({ category, monthlyCost, share }) => ({
+        label: category,
+        amount: `${formatMoney(monthlyCost, DEFAULT_CURRENCY)} / month · ${formatPercent(share)}`,
+        share,
+      }))
+    )
+  );
   return card;
 }
 
@@ -185,6 +227,7 @@ export function renderDashboard(container) {
   container.replaceChildren(
     statGrid,
     createUpcomingCard(inWindow, today),
+    createForecastCard(getMonthlyForecast(subscriptions, today), today),
     lowerGrid
   );
 }

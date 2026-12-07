@@ -86,6 +86,54 @@ export function getUpcomingPayments(subscriptions, withinDays, today = new Date(
     );
 }
 
+// ---------- Forecast ----------
+
+const FORECAST_MONTHS = 12;
+
+// What will actually be paid in each of the next 12 calendar months, starting
+// with the current one. The current month only counts payments from today on.
+// Each entry: { monthStart, total, share } where monthStart is a Date (the 1st),
+// total is in cents, and share is 0 to 1 compared with the most expensive month.
+export function getMonthlyForecast(subscriptions, today = new Date()) {
+  const todayStart = startOfDay(today);
+  const firstMonth = new Date(todayStart.getFullYear(), todayStart.getMonth(), 1);
+  const end = addMonths(firstMonth, FORECAST_MONTHS); // first day not included
+
+  const months = Array.from({ length: FORECAST_MONTHS }, (_, index) => ({
+    monthStart: addMonths(firstMonth, index),
+    total: 0,
+  }));
+
+  for (const subscription of subscriptions) {
+    if (subscription.status !== "active") {
+      continue;
+    }
+    const { billingCycle, priceCents } = subscription;
+    const start = parseISODate(subscription.startDate);
+
+    // Walks through every payment from the start date to the end of the forecast.
+    let n = 0;
+    let date = getPaymentDate(billingCycle, start, n);
+    while (date < end) {
+      if (date >= todayStart) {
+        // How many months this payment is after the first forecast month.
+        const index =
+          (date.getFullYear() - firstMonth.getFullYear()) * 12 +
+          (date.getMonth() - firstMonth.getMonth());
+        months[index].total += priceCents;
+      }
+      n++;
+      date = getPaymentDate(billingCycle, start, n);
+    }
+  }
+
+  const highest = Math.max(...months.map((month) => month.total));
+  return months.map((month) => ({
+    ...month,
+    share: highest === 0 ? 0 : month.total / highest,
+  }));
+}
+
 // ---------- Statistics ----------
 
 // Spending per category for active subscriptions, largest first.

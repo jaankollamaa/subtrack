@@ -47,7 +47,7 @@ The app itself needs nothing installed, but the tests need a JavaScript runtime.
 bun tests/run-tests.mjs
 ```
 
-The tests use no libraries. They currently cover price parsing (`money.js`), date handling including month ends and leap years (`dates.js`), and costs, next payment dates and statistics (`calculations.js`). Tests pass fixed dates instead of using today, so they give the same result every day.
+The tests use no libraries. They currently cover price parsing (`money.js`), date handling including month ends and leap years (`dates.js`), and costs, next payment dates, the monthly forecast and statistics (`calculations.js`). Tests pass fixed dates instead of using today, so they give the same result every day.
 
 ## Backing up your data
 
@@ -121,6 +121,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 - **Money is stored as integer cents.** JavaScript numbers are floating point (`0.1 + 0.2` is `0.30000000000000004`), and small errors add up across many subscriptions. Prices are parsed from text without floating-point math.
 - **Annual cost is the base unit.** Every billing cycle fits a whole number of times into a year, so annual cost is always an exact number of cents. Monthly cost is derived from it with a single rounding step, so totals do not accumulate rounding errors.
 - **Next payment dates are calculated, not stored.** A stored "next payment" would go stale. Instead, each payment is calculated from the original start date, so a subscription that started on the 31st returns to the 31st in months that have one (Jan 31, Feb 28, Mar 31, …).
+- **The monthly forecast uses real payment dates, not averages.** A yearly price counts fully in the month it is paid. The forecast covers 12 calendar months, and the current month only counts payments from today on, matching the upcoming payments list. Paused and cancelled subscriptions are left out.
 - **Dates are handled in local time.** `YYYY-MM-DD` strings are parsed manually, because `new Date("2026-01-15")` is interpreted as UTC and can land on the previous day in some time zones.
 - **Stored data is validated on load.** Corrupted or hand-edited LocalStorage cannot crash the app: unreadable data is backed up and ignored, and invalid entries are skipped. If two entries share an id, only the first is kept, because saving refuses duplicate ids and the app could otherwise no longer save anything. When any of this happens, the app tries to copy the original data to the `subtrack:subscriptions:backup` key, and the warning banner says whether that worked. A copy is only reported after the write has succeeded; if it failed, the banner explains how to rescue the original before it is overwritten. The banner keeps appearing on each visit until the next save writes cleaned data. Data is saved in a versioned format so the model can change later.
 - **Imported files are not trusted.** A backup is checked for size, format, version, every field of every entry, and duplicate ids before anything is replaced. Only known fields are copied, so extra data in a hand-edited file is dropped, and spaces around names, categories and notes are removed, the same cleanup the form does.
@@ -146,7 +147,8 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 
 - Currency selection with currency-aware totals
 - Merge option when importing
-- Donut chart, or Chart.js for richer charts (for example a 12-month spending forecast); the current bars were chosen to avoid a dependency
+- Show the 12-month spending forecast on the dashboard (the calculation is written and tested)
+- Donut chart, or Chart.js for richer charts; the current bars were chosen to avoid a dependency
 
 ## Tech
 

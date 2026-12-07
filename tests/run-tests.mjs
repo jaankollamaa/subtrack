@@ -21,6 +21,7 @@ import {
   getUpcomingPayments,
   getSpendingByCategory,
   getTopSubscriptions,
+  getMonthlyForecast,
 } from "../js/calculations.js";
 
 // ---------- Test helper ----------
@@ -269,6 +270,94 @@ test("picks the most expensive active subscriptions by annual cost", () => {
     top.map((entry) => entry.subscription.name),
     ["Monthly", "Yearly"]
   );
+});
+
+// ---------- Forecast ----------
+
+// The 12 monthly totals as seen on 8 December 2026. Index 0 is December.
+function forecastTotals(...subscriptions) {
+  const forecast = getMonthlyForecast(subscriptions, parseISODate("2026-12-08"));
+  return forecast.map((month) => month.total);
+}
+
+test("forecast covers 12 months starting with the current one", () => {
+  const months = getMonthlyForecast([], parseISODate("2026-12-08")).map((month) =>
+    formatISODate(month.monthStart)
+  );
+  assert.equal(months.length, 12);
+  assert.equal(months[0], "2026-12-01");
+  assert.equal(months[1], "2027-01-01");
+  assert.equal(months[11], "2027-11-01");
+});
+
+test("forecast counts the current month from today on", () => {
+  const dueOn = (startDate) => forecastTotals(makeSubscription({ startDate }))[0];
+  assert.equal(dueOn("2026-01-07"), 0); // yesterday
+  assert.equal(dueOn("2026-01-08"), 1000); // today
+  assert.equal(dueOn("2026-01-09"), 1000); // tomorrow
+});
+
+test("forecast puts a yearly price in its payment month only", () => {
+  const yearly = makeSubscription({
+    billingCycle: "annual",
+    priceCents: 9000,
+    startDate: "2026-03-20",
+  });
+  assert.deepEqual(forecastTotals(yearly), [0, 0, 0, 9000, 0, 0, 0, 0, 0, 0, 0, 0]);
+});
+
+test("forecast places quarterly payments every third month", () => {
+  const quarterly = makeSubscription({ billingCycle: "quarterly", startDate: "2026-01-31" });
+  assert.deepEqual(
+    forecastTotals(quarterly),
+    [0, 1000, 0, 0, 1000, 0, 0, 1000, 0, 0, 1000, 0]
+  );
+});
+
+test("forecast counts five weekly payments in a longer month", () => {
+  const weekly = makeSubscription({
+    billingCycle: "weekly",
+    priceCents: 100,
+    startDate: "2026-12-08",
+  });
+  const totals = forecastTotals(weekly);
+  assert.equal(totals[0], 400); // December: 8, 15, 22, 29
+  assert.equal(totals[3], 500); // March: 2, 9, 16, 23, 30
+});
+
+test("forecast keeps one payment a month for the 31st", () => {
+  const monthly = makeSubscription({ startDate: "2026-01-31" });
+  assert.deepEqual(forecastTotals(monthly), Array(12).fill(1000));
+});
+
+test("forecast starts counting at a future start date", () => {
+  const later = makeSubscription({ startDate: "2027-02-10" });
+  assert.deepEqual(forecastTotals(later).slice(0, 4), [0, 0, 1000, 1000]);
+
+  const tooFar = makeSubscription({ startDate: "2027-12-01" });
+  assert.deepEqual(forecastTotals(tooFar), Array(12).fill(0));
+});
+
+test("forecast ignores paused and cancelled subscriptions", () => {
+  const paused = makeSubscription({ status: "paused" });
+  const cancelled = makeSubscription({ status: "cancelled" });
+  assert.deepEqual(forecastTotals(paused, cancelled), Array(12).fill(0));
+});
+
+test("forecast shares compare each month with the most expensive one", () => {
+  const forecast = getMonthlyForecast(
+    [
+      makeSubscription({ startDate: "2026-01-15" }),
+      makeSubscription({ billingCycle: "annual", priceCents: 3000, startDate: "2026-01-10" }),
+    ],
+    parseISODate("2026-12-08")
+  );
+  assert.equal(forecast[1].total, 4000); // January has both
+  assert.equal(forecast[1].share, 1);
+  assert.equal(forecast[2].share, 0.25);
+
+  // With nothing to pay there is no division by zero.
+  assert.equal(getMonthlyForecast([], parseISODate("2026-12-08"))[0].share, 0);
 });
 
 // ---------- Summary ----------

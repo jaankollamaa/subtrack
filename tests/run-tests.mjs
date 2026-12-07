@@ -28,6 +28,12 @@ import {
   saveListPreferences,
   PREFERENCES_KEY,
 } from "../js/preferences.js";
+import {
+  FIELD_LIMITS,
+  validateSubscriptionFields,
+  validateSubscription,
+} from "../js/validation.js";
+import { createBackup, parseBackup } from "../js/backup.js";
 
 // ---------- Test helper ----------
 
@@ -411,6 +417,246 @@ test("works when storage is blocked", () => {
   // Passes as long as saving does not throw.
   saveListPreferences(defaultPreferences);
 });
+
+// ---------- validation.js ----------
+
+test("accepts a valid subscription", () => {
+  assert.deepEqual(validateSubscriptionFields(makeSubscription({})), {});
+  assert.deepEqual(validateSubscription(makeSubscription({ isSample: true })), []);
+});
+
+test("accepts values exactly at the limits", () => {
+  const atLimit = makeSubscription({
+    name: "x".repeat(FIELD_LIMITS.name),
+    category: "x".repeat(FIELD_LIMITS.category),
+    notes: "x".repeat(FIELD_LIMITS.notes),
+    priceCents: 0,
+  });
+  assert.deepEqual(validateSubscription(atLimit), []);
+});
+
+test("reports each invalid field under its own name", () => {
+  // [field, bad value]
+  const cases = [
+    ["name", ""],
+    ["name", "   "],
+    ["name", "x".repeat(FIELD_LIMITS.name + 1)],
+    ["priceCents", -1],
+    ["priceCents", 9.5],
+    ["priceCents", "100"],
+    ["priceCents", NaN],
+    ["currency", "eur"],
+    ["currency", "EU"],
+    ["billingCycle", "daily"],
+    ["startDate", "2026-02-31"],
+    ["startDate", ""],
+    ["category", ""],
+    ["category", "x".repeat(FIELD_LIMITS.category + 1)],
+    ["status", "stopped"],
+    ["notes", null],
+    ["notes", "x".repeat(FIELD_LIMITS.notes + 1)],
+  ];
+  for (const [field, value] of cases) {
+    const errors = validateSubscriptionFields(makeSubscription({ [field]: value }));
+    // Only the broken field is reported, and nothing else.
+    assert.deepEqual(Object.keys(errors), [field], `${field}: ${value}`);
+  }
+});
+
+test("checks the id, the sample flag and that it is an object", () => {
+  assert.equal(validateSubscription(makeSubscription({ id: "" })).length, 1);
+  assert.equal(validateSubscription(makeSubscription({ isSample: "yes" })).length, 1);
+  for (const value of [null, undefined, "text", 5, []]) {
+    assert.deepEqual(validateSubscription(value), ["Subscription must be an object."]);
+  }
+});
+
+// ---------- backup.js ----------
+
+// The text of a backup file holding these subscriptions.
+function backupText(subscriptions) {
+  return JSON.stringify(createBackup(subscriptions));
+}
+
+test("a backup can be read back unchanged", () => {
+  const subscriptions = [makeSubscription({ id: "a" }), makeSubscription({ id: "b" })];
+  assert.deepEqual(parseBackup(backupText(subscriptions)), subscriptions);
+  assert.deepEqual(parseBackup(backupText([])), []);
+});
+
+test("rejects files that are not a supported backup", () => {
+  const valid = createBackup([]);
+  assert.throws(() => parseBackup("{broken"), /not valid JSON/);
+  assert.throws(() => parseBackup("null"), /not a SubTrack backup/);
+  assert.throws(() => parseBackup(JSON.stringify({ ...valid, app: "other" })), /not a SubTrack/);
+  assert.throws(
+    () => parseBackup(JSON.stringify({ ...valid, subscriptions: {} })),
+    /not a SubTrack/
+  );
+  assert.throws(() => parseBackup(JSON.stringify({ ...valid, version: 2 })), /does not support/);
+  assert.throws(() => parseBackup(backupText(Array(5001).fill({}))), /more than 5000/);
+});
+
+test("imports nothing if one entry is invalid, duplicated or not in euros", () => {
+  const good = makeSubscription({ id: "a" });
+  const second = (changes) => backupText([good, makeSubscription({ id: "b", ...changes })]);
+
+  assert.throws(() => parseBackup(second({ priceCents: -1 })), /Item 2: Price/);
+  assert.throws(() => parseBackup(second({ id: "a" })), /Item 2: duplicate ID/);
+  assert.throws(() => parseBackup(second({ currency: "USD" })), /Item 2: currency is USD/);
+});
+
+test("lists only the first five problems", () => {
+  const invalid = Array.from({ length: 7 }, (_, index) =>
+    makeSubscription({ id: `id-${index}`, name: "" })
+  );
+  assert.throws(() => parseBackup(backupText(invalid)), /Item 5.*\(and 2 more\)/);
+});
+
+test("drops unknown fields and trims text on import", () => {
+  const messy = makeSubscription({
+    name: "  Netflix ",
+    category: " Streaming ",
+    notes: " family plan ",
+    extra: "not wanted",
+  });
+  const [imported] = parseBackup(backupText([messy]));
+  assert.equal(imported.name, "Netflix");
+  assert.equal(imported.category, "Streaming");
+  assert.equal(imported.notes, "family plan");
+  assert.equal("extra" in imported, false);
+});
+
+// ---------- storage.js ----------
+
+// storage.js remembers whether it has found damaged data. Adding a different
+// "?..." to the path makes JavaScript load a separate copy with fresh memory.
+// `saved` is the raw text already in storage; failWrites makes writing throw.
+let storageCopies = 0;
+async function setUpStorage(saved, { failWrites = false } = {}) {
+  const storage = await import(`../js/storage.js?copy=${storageCopies++}`);
+  const values = new Map();
+  if (saved !== undefined) {
+    values.set(storage.STORAGE_KEY, saved);
+  }
+  globalThis.localStorage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => {
+      if (failWrites) {
+        // The name browsers use for the "out of space" error.
+        throw Object.assign(new Error("full"), { name: "QuotaExceededError" });
+      }
+      values.set(key, String(value));
+    },
+    removeItem: (key) => values.delete(key),
+  };
+  return { storage, values };
+}
+
+const stored = (subscriptions) => JSON.stringify({ version: 1, subscriptions });
+
+// The damaged-data warnings are expected here and would clutter the output.
+console.warn = () => {};
+
+// Setting up is asynchronous (it imports a file), so each case is prepared with
+// `await` first and then checked by an ordinary test.
+{
+  const { storage } = await setUpStorage();
+  test("starts empty when nothing has been saved", () => {
+    assert.equal(storage.hasSavedData(), false);
+    assert.deepEqual(storage.loadSubscriptions(), []);
+    assert.equal(storage.wasDamagedDataFound(), false);
+  });
+}
+
+{
+  const { storage } = await setUpStorage();
+  test("saves and loads subscriptions, including an empty list", () => {
+    storage.saveSubscriptions([makeSubscription({})]);
+    assert.deepEqual(storage.loadSubscriptions(), [makeSubscription({})]);
+    storage.saveSubscriptions([]);
+    assert.equal(storage.hasSavedData(), true);
+    assert.deepEqual(storage.loadSubscriptions(), []);
+  });
+}
+
+{
+  const original = stored([makeSubscription({})]);
+  const { storage, values } = await setUpStorage(original);
+  test("refuses to save invalid or duplicate data and keeps the old data", () => {
+    assert.throws(() => storage.saveSubscriptions([makeSubscription({ name: "" })]), /invalid/);
+    assert.throws(
+      () => storage.saveSubscriptions([makeSubscription({}), makeSubscription({})]),
+      /duplicate id/
+    );
+    assert.throws(() => storage.saveSubscriptions("not a list"), /array/);
+    assert.equal(values.get(storage.STORAGE_KEY), original);
+  });
+}
+
+for (const damaged of ["{broken", "null", '{"version":99,"subscriptions":[]}']) {
+  const { storage, values } = await setUpStorage(damaged);
+  test(`backs up unreadable data: ${damaged}`, () => {
+    assert.deepEqual(storage.loadSubscriptions(), []);
+    assert.equal(storage.wasDamagedDataFound(), true);
+    assert.equal(storage.wasDamagedDataBackedUp(), true);
+    assert.equal(values.get(storage.BACKUP_KEY), damaged);
+  });
+}
+
+{
+  const damaged = stored([
+    makeSubscription({ id: "a", name: "First" }),
+    makeSubscription({ id: "a", name: "Second" }),
+    makeSubscription({ id: "b", priceCents: -1 }),
+  ]);
+  const { storage, values } = await setUpStorage(damaged);
+  test("skips invalid and duplicate entries, keeping the first", () => {
+    const names = storage.loadSubscriptions().map((subscription) => subscription.name);
+    assert.deepEqual(names, ["First"]);
+    assert.equal(values.get(storage.BACKUP_KEY), damaged);
+  });
+}
+
+{
+  const { storage, values } = await setUpStorage("{broken", { failWrites: true });
+  test("does not claim a backup that could not be written", () => {
+    storage.loadSubscriptions();
+    assert.equal(storage.wasDamagedDataFound(), true);
+    assert.equal(storage.wasDamagedDataBackedUp(), false);
+    assert.equal(values.has(storage.BACKUP_KEY), false);
+    assert.equal(values.get(storage.STORAGE_KEY), "{broken");
+  });
+}
+
+{
+  const { storage } = await setUpStorage(undefined, { failWrites: true });
+  test("reports full storage and failed saves", () => {
+    assert.equal(storage.getStorageStatus(), "full");
+    assert.throws(() => storage.saveSubscriptions([]), /Could not save/);
+  });
+}
+
+{
+  const { storage, values } = await setUpStorage();
+  test("reports working storage and leaves no test value behind", () => {
+    assert.equal(storage.getStorageStatus(), "ok");
+    assert.equal(values.size, 0);
+  });
+}
+
+{
+  const { storage } = await setUpStorage();
+  test("copes with storage that is blocked completely", () => {
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    globalThis.localStorage = { getItem: blocked, setItem: blocked, removeItem: blocked };
+    assert.equal(storage.getStorageStatus(), "blocked");
+    assert.equal(storage.hasSavedData(), false);
+    assert.deepEqual(storage.loadSubscriptions(), []);
+  });
+}
 
 // ---------- Summary ----------
 

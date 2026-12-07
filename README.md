@@ -47,7 +47,7 @@ The app itself needs nothing installed, but the tests need a JavaScript runtime.
 bun tests/run-tests.mjs
 ```
 
-The tests use no libraries. They currently cover price parsing (`money.js`), date handling including month ends and leap years (`dates.js`), costs, next payment dates, the monthly forecast and statistics (`calculations.js`), and remembered list preferences (`preferences.js`). Tests pass fixed dates instead of using today, so they give the same result every day.
+The tests use no libraries. They cover price parsing (`money.js`), date handling including month ends and leap years (`dates.js`), costs, next payment dates, the monthly forecast and statistics (`calculations.js`), the rules for a valid subscription (`validation.js`), reading backup files (`backup.js`), saving, loading and damaged data (`storage.js`, with a stand-in for LocalStorage), and remembered list preferences (`preferences.js`). Tests pass fixed dates instead of using today, so they give the same result every day.
 
 ## Backing up your data
 
@@ -139,7 +139,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 ## Known limitations
 
 - Only euros are supported. A non-euro entry already in saved data (possible through an import made before the currency check existed) is still added to totals unconverted, and a backup containing it is rejected on import. Deleting it and adding it again in euros fixes both.
-- Automated tests cover only `money.js`, `dates.js`, `calculations.js` and `preferences.js` so far; everything else is checked by hand.
+- Automated tests do not cover the pages themselves (`js/ui/`), the router, the theme, display formatting or the add, update and delete operations (`subscriptions.js`); those are checked by hand.
 - A remembered filter can hide a newly added subscription; the "Showing X of Y" line above the list is the only hint.
 - The capitalisation of a category shared by several subscriptions cannot be changed by editing them one at a time, and there is no way to rename a category for all of them at once.
 - Weekly subscriptions are counted as 52 payments a year, a small simplification.

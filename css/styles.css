@@ -454,6 +454,39 @@ body {
   transition: width 0.4s ease;
 }
 
+/* Compact rows: label, bar and amount side by side. */
+.bar-list-compact {
+  gap: 8px;
+}
+
+/* The side columns have a fixed width, so every bar starts and ends in line. */
+.bar-list-compact li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr 5.5rem;
+  align-items: center;
+  gap: 12px;
+}
+
+/* "contents" removes the header box, so the label and amount inside it become
+   grid cells of the row themselves and can sit on either side of the bar. */
+.bar-list-compact .bar-header {
+  display: contents;
+}
+
+.bar-list-compact .bar-label {
+  grid-area: 1 / 1; /* row 1, column 1 */
+  font-size: 0.85rem;
+}
+
+.bar-list-compact .bar-track {
+  grid-area: 1 / 2;
+}
+
+.bar-list-compact .bar-amount {
+  grid-area: 1 / 3;
+  text-align: right;
+}
+
 /* ---------- Motion ---------- */
 @keyframes fade-in {
   from {

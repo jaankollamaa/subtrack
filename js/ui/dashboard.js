@@ -70,8 +70,9 @@ function createUpcomingCard(payments, today) {
 // A simple bar chart. Each row is { label, amount, share }: label and amount
 // are text on top, and share (0 to 1) sets the length of the bar below.
 // The bar is decoration only (aria-hidden): the amount is already in the text.
-function createBarList(rows) {
-  const list = el("ul", "bar-list");
+// compact: true puts label, bar and amount on one line (see styles.css).
+function createBarList(rows, { compact = false } = {}) {
+  const list = el("ul", compact ? "bar-list bar-list-compact" : "bar-list");
 
   for (const { label, amount, share } of rows) {
     const header = el("div", "bar-header");
@@ -114,7 +115,8 @@ function createForecastCard(forecast, today) {
           amount: formatMoney(total, DEFAULT_CURRENCY),
           share,
         };
-      })
+      }),
+      { compact: true }
     )
   );
   return card;

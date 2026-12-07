@@ -15,11 +15,11 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
 }
 
-// The button shows the theme you would switch TO, not the current one.
+// The switch is named "Light mode" (in index.html), so "checked" means light.
+// The name stays the same and only the state changes. CSS moves the thumb.
 function updateButton(button, theme) {
   const other = theme === "dark" ? "light" : "dark";
-  button.textContent = theme === "dark" ? "☀" : "☾";
-  button.setAttribute("aria-label", `Switch to ${other} theme`);
+  button.setAttribute("aria-checked", String(theme === "light"));
   button.title = `Switch to ${other} theme`;
 }
 

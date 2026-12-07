@@ -9,6 +9,7 @@ import {
 import { parsePriceToCents, centsToInputValue } from "../money.js";
 import { formatISODate } from "../dates.js";
 import { el, createLink } from "./dom.js";
+import { focusSubscriptionOnNextRender } from "./subscriptionList.js";
 
 // Suggestions for the category box. Categories already in use are added to these.
 const SUGGESTED_CATEGORIES = [
@@ -316,15 +317,16 @@ export function renderSubscriptionForm(container, id) {
       return;
     }
 
+    let saved;
     try {
       if (existing) {
         // Editing a demo subscription makes it the person's own.
-        updateSubscription(
+        saved = updateSubscription(
           existing.id,
           existing.isSample ? { ...candidate, isSample: false } : candidate
         );
       } else {
-        addSubscription(candidate);
+        saved = addSubscription(candidate);
       }
     } catch (error) {
       formError.textContent = `Could not save: ${error.message}`;
@@ -332,6 +334,7 @@ export function renderSubscriptionForm(container, id) {
       return;
     }
 
+    focusSubscriptionOnNextRender(saved.id);
     location.hash = "#/subscriptions";
   }
 

@@ -49,6 +49,11 @@ function findRoute(hash) {
 
 function renderRoute() {
   const { route, params } = findRoute(location.hash);
+
+  // A new page starts at the top, instead of keeping the previous scroll position.
+  // Done before drawing, so a page that focuses something further down can
+  // still scroll to it.
+  window.scrollTo(0, 0);
   route.render(app, ...params);
 
   for (const link of navLinks) {
@@ -58,9 +63,19 @@ function renderRoute() {
       link.removeAttribute("aria-current");
     }
   }
+}
 
-  // A new page starts at the top, instead of keeping the previous scroll position.
-  window.scrollTo(0, 0);
+// Changing page replaces the content, including whatever had keyboard focus.
+// Moving focus to the new page's title keeps keyboard users at the start of the
+// content and makes screen readers announce where they are.
+function focusNewPage() {
+  // The page may already have chosen something itself (the list after saving).
+  if (app.contains(document.activeElement)) {
+    return;
+  }
+  const target = app.querySelector(".page-title") ?? app;
+  target.tabIndex = -1; // can be focused from code, but Tab does not stop on it
+  target.focus({ preventScroll: true });
 }
 
 initThemeToggle(document.querySelector("#theme-toggle"));
@@ -86,7 +101,13 @@ if (storageStatus === "ok") {
 }
 
 // Changing the hash (clicking a link, or the browser's back button) fires this.
-window.addEventListener("hashchange", renderRoute);
+// The first page is drawn without moving focus, like any freshly loaded page.
+window.addEventListener("hashchange", () => {
+  renderRoute();
+  // Waits until every hashchange listener has run. An open dialog closes itself
+  // in one of them, and until then nothing behind it can receive focus.
+  setTimeout(focusNewPage, 0);
+});
 renderRoute();
 
 // Drawing the first page reads the saved data, which is when damage is found.

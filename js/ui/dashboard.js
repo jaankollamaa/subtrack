@@ -226,7 +226,12 @@ export function renderDashboard(container) {
     createTopCard(getTopSubscriptions(subscriptions, TOP_SUBSCRIPTION_COUNT))
   );
 
+  // Not shown on screen (the cards speak for themselves), but it gives screen
+  // reader users a title, and the router a place to put focus.
+  const pageTitle = el("h2", "page-title visually-hidden", "Dashboard");
+
   container.replaceChildren(
+    pageTitle,
     statGrid,
     createUpcomingCard(inWindow, today),
     createForecastCard(getMonthlyForecast(subscriptions, today), today),

@@ -210,6 +210,13 @@ function createSampleNotice(count, runAction) {
 
 // ---------- The page ----------
 
+// Set by the form after saving, and used once the next time the list is drawn.
+let focusOnNextRender = null;
+
+export function focusSubscriptionOnNextRender(id) {
+  focusOnNextRender = id;
+}
+
 export function renderSubscriptionList(container) {
   // tabIndex -1: the title can receive focus from code (as a fallback place
   // for keyboard focus), but Tab does not stop on it.
@@ -364,4 +371,12 @@ export function renderSubscriptionList(container) {
 
   update();
   container.replaceChildren(header, errorBox, noticeSlot, toolbar, summary, listCard);
+
+  // Back from saving: focus that subscription's Edit link. If a filter hides it,
+  // nothing is focused here and the router falls back to the page title.
+  if (focusOnNextRender !== null) {
+    const row = getRows().find((item) => item.dataset.id === focusOnNextRender);
+    focusOnNextRender = null;
+    row?.querySelector(".btn").focus(); // the first .btn in a row is Edit
+  }
 }

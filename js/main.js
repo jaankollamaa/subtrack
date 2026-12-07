@@ -1,5 +1,5 @@
 import { seedSampleDataIfFirstLaunch } from "./subscriptions.js";
-import { getStorageStatus, wasDamagedDataFound } from "./storage.js";
+import { getStorageStatus, wasDamagedDataFound, wasDamagedDataBackedUp } from "./storage.js";
 import { initThemeToggle } from "./theme.js";
 import { showStorageWarnings } from "./ui/storageWarning.js";
 import { renderDashboard } from "./ui/dashboard.js";
@@ -91,6 +91,6 @@ renderRoute();
 
 // Drawing the first page reads the saved data, which is when damage is found.
 if (wasDamagedDataFound()) {
-  storageProblems.push("damaged");
+  storageProblems.push(wasDamagedDataBackedUp() ? "damaged" : "damagedNoBackup");
 }
 showStorageWarnings(document.querySelector("#storage-warning"), storageProblems);

@@ -10,20 +10,30 @@ const STORAGE_VERSION = 1;
 // Set once damaged data has been found during this visit, so the page can tell
 // the person (this file never touches the page itself).
 let damagedDataFound = false;
+// Whether the copy of that damaged data was actually written.
+let damagedDataBackedUp = false;
 
 export function wasDamagedDataFound() {
   return damagedDataFound;
 }
 
-// Keeps a copy of data we could not fully use, so it is never destroyed silently.
-// Only the most recent backup is kept.
+// Only meaningful when wasDamagedDataFound() is true.
+export function wasDamagedDataBackedUp() {
+  return damagedDataBackedUp;
+}
+
+// Tries to keep a copy of data we could not fully use, so it is not destroyed
+// silently. Only the most recent backup is kept. The write can fail (e.g.
+// storage full), so success is recorded only after it has happened.
 function backUpRawData(raw) {
   damagedDataFound = true;
-  console.warn("SubTrack: stored data was damaged. A backup was kept.");
   try {
     localStorage.setItem(BACKUP_KEY, raw);
+    damagedDataBackedUp = true;
+    console.warn("SubTrack: stored data was damaged. A backup was kept.");
   } catch {
-    // If even the backup fails (e.g. storage full), there is nothing more to do.
+    damagedDataBackedUp = false;
+    console.warn("SubTrack: stored data was damaged, and no backup could be saved.");
   }
 }
 

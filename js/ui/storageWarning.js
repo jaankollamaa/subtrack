@@ -1,9 +1,9 @@
 import { el } from "./dom.js";
-import { BACKUP_KEY } from "../storage.js";
+import { STORAGE_KEY, BACKUP_KEY } from "../storage.js";
 
 // Text for each storage problem. "blocked" and "full" come from
-// getStorageStatus() in storage.js; "damaged" means saved data could not be
-// fully read and a copy of the original was kept.
+// getStorageStatus() in storage.js. The two "damaged" entries mean saved data
+// could not be fully read: with or without a copy of the original being kept.
 const MESSAGES = {
   blocked: {
     title: "Your changes cannot be saved.",
@@ -22,6 +22,13 @@ const MESSAGES = {
     text:
       "The entries that could be read are shown, and the rest were left out. " +
       `A copy of the original data was kept in this browser under the storage key "${BACKUP_KEY}".`,
+  },
+  damagedNoBackup: {
+    title: "Some saved data could not be read, and no backup copy could be made.",
+    text:
+      `The original is still stored under the storage key "${STORAGE_KEY}", but saving ` +
+      "any change would overwrite it. To keep it, copy that value from your browser's " +
+      "developer tools (F12) before changing anything or clearing site data.",
   },
 };
 

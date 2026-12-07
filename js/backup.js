@@ -1,4 +1,5 @@
-import { DEFAULT_CURRENCY } from "./constants.js";
+import { DEFAULT_CURRENCY, MAX_PRICE_CENTS } from "./constants.js";
+import { centsToInputValue } from "./money.js";
 import { validateSubscription } from "./validation.js";
 
 // Building and reading backup files. No DOM code here: the page handles files
@@ -10,7 +11,9 @@ const MAX_SUBSCRIPTIONS = 5000;
 const MAX_PROBLEMS_SHOWN = 5;
 
 // Exported so the page can reject a huge file before reading it into memory.
-export const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
+// Set well above anything an export can realistically produce (LocalStorage
+// holds only a few megabytes), so the app never rejects its own backups.
+export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
 // Fields copied from an imported file. Anything else in the file is dropped.
 const KNOWN_FIELDS = [
@@ -93,10 +96,19 @@ export function parseBackup(text) {
     }
 
     // These checks only make sense for items that are otherwise valid.
+    // The currency and price limits are checked here and not in validation.js,
+    // which also runs on saved data and would leave such entries out as damaged.
     if (errors.length === 0) {
+      // The form cannot enter more, and huge values would make totals inexact.
+      if (subscription.priceCents > MAX_PRICE_CENTS) {
+        problems.push(
+          `Item ${index + 1}: price is above the maximum of ` +
+            `${centsToInputValue(MAX_PRICE_CENTS)}.`
+        );
+      }
+
       // Totals add amounts without converting, so other currencies would give
-      // wrong sums. Checked here and not in validation.js, which also runs on
-      // saved data and would leave such entries out as damaged.
+      // wrong sums.
       if (subscription.currency !== DEFAULT_CURRENCY) {
         problems.push(
           `Item ${index + 1}: currency is ${subscription.currency}, ` +

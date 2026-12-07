@@ -19,6 +19,10 @@ export const LIST_SORT_KEYS = Object.freeze(["name", "cost", "next"]);
 
 export const DEFAULT_CURRENCY = "EUR";
 
+// The largest price the app accepts: 999,999.99. The form gets the same limit
+// from the 6-digit pattern in money.js (a test checks that the two agree).
+export const MAX_PRICE_CENTS = 99_999_999;
+
 // Controls how numbers and dates are written on screen.
 // "en-IE" = English text with euro-style formatting (€12.99).
 // Use "et-EE" for Estonian conventions (12,99 €).

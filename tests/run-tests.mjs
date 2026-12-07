@@ -33,7 +33,8 @@ import {
   validateSubscriptionFields,
   validateSubscription,
 } from "../js/validation.js";
-import { createBackup, parseBackup } from "../js/backup.js";
+import { createBackup, parseBackup, MAX_BACKUP_BYTES } from "../js/backup.js";
+import { MAX_PRICE_CENTS } from "../js/constants.js";
 
 // ---------- Test helper ----------
 
@@ -504,6 +505,32 @@ test("imports nothing if one entry is invalid, duplicated or not in euros", () =
   assert.throws(() => parseBackup(second({ priceCents: -1 })), /Item 2: Price/);
   assert.throws(() => parseBackup(second({ id: "a" })), /Item 2: duplicate ID/);
   assert.throws(() => parseBackup(second({ currency: "USD" })), /Item 2: currency is USD/);
+});
+
+test("rejects a price above what the form accepts", () => {
+  const priced = (priceCents) => backupText([makeSubscription({ priceCents })]);
+  assert.equal(parseBackup(priced(MAX_PRICE_CENTS)).length, 1);
+  assert.throws(() => parseBackup(priced(MAX_PRICE_CENTS + 1)), /Item 1: price is above/);
+});
+
+test("the form and import agree on the largest price", () => {
+  const text = centsToInputValue(MAX_PRICE_CENTS);
+  assert.equal(parsePriceToCents(text), MAX_PRICE_CENTS);
+  assert.equal(parsePriceToCents(centsToInputValue(MAX_PRICE_CENTS + 1)), null);
+});
+
+test("the largest list import allows, with full notes, is not too big a file", () => {
+  const subscriptions = Array.from({ length: 5000 }, (_, index) =>
+    makeSubscription({
+      id: `id-${index}`,
+      name: "x".repeat(FIELD_LIMITS.name),
+      category: "x".repeat(FIELD_LIMITS.category),
+      notes: "x".repeat(FIELD_LIMITS.notes),
+    })
+  );
+  // Written the same way as the Data page exports it, and measured in bytes.
+  const file = JSON.stringify(createBackup(subscriptions), null, 2);
+  assert.ok(new TextEncoder().encode(file).length <= MAX_BACKUP_BYTES);
 });
 
 test("lists only the first five problems", () => {

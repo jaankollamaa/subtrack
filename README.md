@@ -19,7 +19,7 @@ SubTrack is a learning project built with plain HTML, CSS and JavaScript, with t
 - **Dark theme by default, with an optional light theme** that is remembered between visits
 - **Responsive layout** for desktop and mobile
 - **Sample data** on first launch, which can be cleared without touching your own entries
-- **Euro (€) by default**, with the code structured so more currencies can be added later
+- **Euro (€) only:** all amounts are in euros, and import rejects other currencies
 
 ## Getting started
 
@@ -41,7 +41,7 @@ then open `http://localhost:8000`.
 
 ## Backing up your data
 
-Open the **Data** page to export everything to a file named `subtrack-backup-YYYY-MM-DD.json`, and to restore from one. Importing **replaces** all current data with the contents of the file, after a confirmation. The file is checked first and is imported completely or not at all: if any entry is invalid, nothing changes and the first problems are listed.
+Open the **Data** page to export everything to a file named `subtrack-backup-YYYY-MM-DD.json`, and to restore from one. Importing **replaces** all current data with the contents of the file, after a confirmation. The file is checked first and is imported completely or not at all: if any entry is invalid or not in euros, nothing changes and the first problems are listed.
 
 ## How it works
 
@@ -112,6 +112,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 - **Dates are handled in local time.** `YYYY-MM-DD` strings are parsed manually, because `new Date("2026-01-15")` is interpreted as UTC and can land on the previous day in some time zones.
 - **Stored data is validated on load.** Corrupted or hand-edited LocalStorage cannot crash the app: unreadable data is backed up and ignored, and invalid entries are skipped. If two entries share an id, only the first is kept, because saving refuses duplicate ids and the app could otherwise no longer save anything. When any of this happens, the app tries to copy the original data to the `subtrack:subscriptions:backup` key, and the warning banner says whether that worked. A copy is only reported after the write has succeeded; if it failed, the banner explains how to rescue the original before it is overwritten. The banner keeps appearing on each visit until the next save writes cleaned data. Data is saved in a versioned format so the model can change later.
 - **Imported files are not trusted.** A backup is checked for size, format, version, every field of every entry, and duplicate ids before anything is replaced. Only known fields are copied, so extra data in a hand-edited file is dropped, and spaces around names, categories and notes are removed, the same cleanup the form does.
+- **One currency (EUR).** Adding amounts in different currencies needs exchange rates, which would have to be typed in and kept current, or fetched from an outside service. Instead, import rejects other currencies. The check is made on import rather than in the general validation, which also runs on saved data and would leave such entries out as damaged. Each subscription still has a `currency` field, so support can be added later without changing the data model.
 - **User text is never inserted as HTML.** Elements are built with `textContent`, so a subscription name cannot inject markup.
 - **Routing uses the URL hash** (`#/subscriptions`), which works with any static server and supports the back button.
 - **Charts are plain HTML and CSS bars** rather than a charting library, to keep the project dependency-free.
@@ -121,7 +122,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 
 ## Known limitations
 
-- Totals assume a single currency (EUR); subscriptions in other currencies would be added together unconverted.
+- Only euros are supported. A non-euro entry already in saved data (possible through an import made before the currency check existed) is still added to totals unconverted, and a backup containing it is rejected on import. Deleting it and adding it again in euros fixes both.
 - Weekly subscriptions are counted as 52 payments a year, a small simplification.
 - Data lives only in this browser unless exported. Clearing site data, or using another browser or device, starts fresh.
 - Import replaces all data and cannot be undone, so export first if you might need the current data.

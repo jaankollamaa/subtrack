@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "./constants.js";
 import { validateSubscription } from "./validation.js";
 
 // Building and reading backup files. No DOM code here: the page handles files
@@ -91,8 +92,18 @@ export function parseBackup(text) {
       problems.push(`Item ${index + 1}: ${error}`);
     }
 
-    // Only check duplicates for items with a valid id.
+    // These checks only make sense for items that are otherwise valid.
     if (errors.length === 0) {
+      // Totals add amounts without converting, so other currencies would give
+      // wrong sums. Checked here and not in validation.js, which also runs on
+      // saved data and would leave such entries out as damaged.
+      if (subscription.currency !== DEFAULT_CURRENCY) {
+        problems.push(
+          `Item ${index + 1}: currency is ${subscription.currency}, ` +
+            `but only ${DEFAULT_CURRENCY} is supported.`
+        );
+      }
+
       if (seenIds.has(subscription.id)) {
         problems.push(`Item ${index + 1}: duplicate ID.`);
       }

@@ -39,6 +39,16 @@ python -m http.server 8000
 
 then open `http://localhost:8000`.
 
+## Running the tests
+
+The app itself needs nothing installed, but the tests need a JavaScript runtime. With [Bun](https://bun.sh), from the project folder:
+
+```
+bun tests/run-tests.mjs
+```
+
+The tests use no libraries. They currently cover price parsing and formatting for inputs (`money.js`).
+
 ## Backing up your data
 
 Open the **Data** page to export everything to a file named `subtrack-backup-YYYY-MM-DD.json`, and to restore from one. Importing **replaces** all current data with the contents of the file, after a confirmation. The file is checked first and is imported completely or not at all: if any entry is invalid or not in euros, nothing changes and the first problems are listed.
@@ -50,6 +60,8 @@ Open the **Data** page to export everything to a file named `subtrack-backup-YYY
 ```
 subtrack/
 ├── index.html
+├── tests/
+│   └── run-tests.mjs        tests for code that does not need a browser
 ├── css/
 │   ├── styles.css           theme variables, layout, cards, lists
 │   └── forms.css            buttons, forms, dialog and data page styling
@@ -123,6 +135,7 @@ A backup file wraps a list of these as `{ app: "subtrack", version: 1, exportedA
 ## Known limitations
 
 - Only euros are supported. A non-euro entry already in saved data (possible through an import made before the currency check existed) is still added to totals unconverted, and a backup containing it is rejected on import. Deleting it and adding it again in euros fixes both.
+- Automated tests cover only `money.js` so far; everything else is checked by hand.
 - Weekly subscriptions are counted as 52 payments a year, a small simplification.
 - Data lives only in this browser unless exported. Clearing site data, or using another browser or device, starts fresh.
 - Import replaces all data and cannot be undone, so export first if you might need the current data.

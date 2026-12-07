@@ -66,7 +66,7 @@ subtrack/
 ├── tests/
 │   └── run-tests.mjs        tests for code that does not need a browser
 ├── css/
-│   ├── styles.css           theme variables, layout, cards, lists
+│   ├── styles.css           theme variables, layout, cards, charts, animations
 │   └── forms.css            buttons, forms, dialog and data page styling
 └── js/
     ├── main.js              entry point and router
